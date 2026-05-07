@@ -1,0 +1,32 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "mandi_prices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "price_date", "order": "ASCENDING" },
+        { "fieldPath": "modal_price", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "mandi_prices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "commodity", "order": "ASCENDING" },
+        { "fieldPath": "price_date", "order": "ASCENDING" },
+        { "fieldPath": "modal_price", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "mandi_prices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "commodity", "order": "ASCENDING" },
+        { "fieldPath": "state", "order": "ASCENDING" },
+        { "fieldPath": "price_date", "order": "ASCENDING" },
+        { "fieldPath": "modal_price", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

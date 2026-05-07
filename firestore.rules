@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users can only read/write their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Anyone logged in can read mandi prices
+    match /mandi_prices/{doc} {
+      allow read: if request.auth != null;
+      allow write: if true; // allow testing/demo to write seed data
+    }
+
+    // Users can write their own profit queries
+    match /profit_queries/{doc} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
