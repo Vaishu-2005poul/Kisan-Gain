@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KisanMandi — Farmer Profit Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi:ital@0;1&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Firebase SDK v10 (modular via CDN compat) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<style>
+:root {
+  --green:      #1A5C3A;
+  --green-mid:  #2D8653;
+  --green-lite: #52B788;
+  --green-pale: #D8F3DC;
+  --amber:      #F4C842;
+  --amber-dk:   #9A6F00;
+  --cream:      #FAF7F0;
+  --card:       #FFFFFF;
+  --text:       #171714;
+  --mid:        #45453F;
+  --muted:      #9A9A90;
+  --border:     #E5E2D8;
+  --red:        #B91C1C;
+  --shadow-sm:  0 1px 4px rgba(0,0,0,.06);
+  --shadow-md:  0 4px 24px rgba(26,92,58,.12);
+  --shadow-lg:  0 16px 56px rgba(0,0,0,.18);
+  --r-sm: 8px; --r-md: 14px; --r-lg: 20px; --r-xl: 28px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Sora', sans-serif; background: var(--cream); color: var(--text); min-height: 100vh; }
+
+/* ─── SCREEN SWITCHER ─────────────────────────── */
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ─── AUTH ────────────────────────────────────── */
+#auth-screen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(145deg, #0D3321 0%, #1A5C3A 45%, #2D8653 100%);
+  position: relative; overflow: hidden;
+}
+#auth-screen::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 50% at 15% 85%, rgba(82,183,136,.22) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 85% 15%, rgba(244,200,66,.14) 0%, transparent 55%);
+}
+/* floating grain texture */
+#auth-screen::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px;
+}
+.auth-wrap { position: relative; width: 440px; max-width: 95vw; }
+.auth-card {
+  background: rgba(255,255,255,.97); border-radius: var(--r-xl); padding: 48px 44px 40px;
+  box-shadow: var(--shadow-lg); backdrop-filter: blur(12px);
+}
+.brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.brand-leaf {
+  width: 48px; height: 48px; background: var(--green); border-radius: 14px;
+  display: flex; align-items: center; justify-content: center; font-size: 24px;
+  box-shadow: 0 4px 12px rgba(26,92,58,.35);
+}
+.brand-name { font-family: 'Tiro Devanagari Hindi', serif; font-size: 28px; color: var(--green); letter-spacing: -.5px; }
+.brand-sub { font-size: 13px; color: var(--muted); margin-bottom: 32px; padding-left: 2px; }
+
+.tabs { display: flex; background: #F2F0E8; border-radius: 10px; padding: 4px; margin-bottom: 28px; }
+.tab { flex: 1; padding: 9px; border: none; background: none; border-radius: 8px;
+  font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; transition: all .2s; }
+.tab.on { background: #fff; color: var(--green); font-weight: 600; box-shadow: var(--shadow-sm); }
+
+.fld { margin-bottom: 16px; }
+.fld label { display: block; font-size: 11px; font-weight: 600; color: var(--mid); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .07em; }
+.fld input {
+  width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  font-family: 'Sora', sans-serif; font-size: 14px; color: var(--text); background: var(--cream);
+  outline: none; transition: border-color .18s, background .18s;
+}
+.fld input:focus { border-color: var(--green-mid); background: #fff; }
+
+.btn-auth {
+  width: 100%; padding: 13px; background: var(--green); color: #fff; border: none;
+  border-radius: var(--r-sm); font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 600;
+  cursor: pointer; margin-top: 4px; transition: background .2s, transform .12s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-auth:hover { background: var(--green-mid); }
+.btn-auth:active { transform: scale(.985); }
+.btn-auth:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+
+.err { color: var(--red); font-size: 12.5px; margin-top: 8px; display: none; }
+.auth-hint { font-size: 11.5px; color: var(--muted); text-align: center; margin-top: 14px; }
+
+/* ─── MAIN APP ────────────────────────────────── */
+#app-screen { min-height: 100vh; }
+
+.topbar {
+  background: var(--green); height: 58px; padding: 0 28px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 200;
+  box-shadow: 0 2px 16px rgba(0,0,0,.2);
+}
+.topbar-brand { font-family: 'Tiro Devanagari Hindi', serif; font-size: 21px; color: #fff; display: flex; align-items: center; gap: 8px; }
+.live-pill {
+  font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 20px;
+  background: rgba(244,200,66,.25); color: var(--amber); letter-spacing: .04em;
+  border: 1px solid rgba(244,200,66,.3); display: flex; align-items: center; gap: 5px;
+}
+.dot-pulse { width: 6px; height: 6px; background: var(--amber); border-radius: 50%; animation: p 1.4s ease-in-out infinite; }
+@keyframes p { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.user-chip { font-size: 13px; color: rgba(255,255,255,.75); background: rgba(255,255,255,.1); padding: 6px 12px; border-radius: 20px; }
+.btn-out { font-size: 12px; color: rgba(255,255,255,.7); background: none; border: 1px solid rgba(255,255,255,.2); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-family: 'Sora', sans-serif; transition: all .18s; }
+.btn-out:hover { background: rgba(255,255,255,.12); color: #fff; }
+
+.hero {
+  background: linear-gradient(100deg, #0D3321 0%, #1A5C3A 60%, #2A7A4E 100%);
+  padding: 32px 32px 28px; color: #fff; position: relative; overflow: hidden;
+}
+.hero::after {
+  content: '🌾'; position: absolute; right: 32px; top: 50%; transform: translateY(-50%);
+  font-size: 72px; opacity: .12; pointer-events: none;
+}
+.hero h1 { font-family: 'Tiro Devanagari Hindi', serif; font-size: 26px; font-weight: 400; margin-bottom: 4px; }
+.hero p { font-size: 13px; opacity: .75; }
+.hero-meta { display: flex; align-items: center; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+.meta-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; opacity: .8; background: rgba(255,255,255,.1); padding: 4px 12px; border-radius: 20px; }
+
+.container { max-width: 1120px; margin: 0 auto; padding: 28px 24px; }
+.layout { display: grid; grid-template-columns: 370px 1fr; gap: 24px; align-items: start; }
+@media(max-width:780px){ .layout { grid-template-columns: 1fr; } }
+
+/* CARDS */
+.card { background: var(--card); border-radius: var(--r-lg); border: 1px solid var(--border); box-shadow: var(--shadow-md); overflow: hidden; }
+.card-head { padding: 18px 22px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+.card-ico { font-size: 18px; }
+.card-ttl { font-size: 15px; font-weight: 600; }
+.card-body { padding: 22px; }
+
+/* FORM FIELDS */
+.field { margin-bottom: 17px; }
+.field label { display: block; font-size: 11px; font-weight: 600; color: var(--mid); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .07em; }
+.sel-wrap { position: relative; }
+.sel-wrap::after { content: '▾'; position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; font-size: 11px; }
+.inp, .sel {
+  width: 100%; padding: 11px 13px; border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  font-family: 'Sora', sans-serif; font-size: 13.5px; color: var(--text); background: var(--cream);
+  outline: none; transition: border-color .18s; appearance: none;
+}
+.inp:focus, .sel:focus { border-color: var(--green-mid); background: #fff; }
+.qty-row { display: flex; gap: 8px; }
+.qty-row .inp { flex: 1; }
+.unit-sel { padding: 11px 10px; border: 1.5px solid var(--border); border-radius: var(--r-sm); background: var(--cream); font-family: 'Sora', sans-serif; font-size: 13px; outline: none; color: var(--text); }
+.unit-sel:focus { border-color: var(--green-mid); }
+
+.btn-calc {
+  width: 100%; padding: 14px; background: var(--amber); color: var(--amber-dk); border: none;
+  border-radius: var(--r-sm); font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700;
+  cursor: pointer; transition: all .2s; letter-spacing: .01em;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-calc:hover { background: #f5d050; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(244,200,66,.4); }
+.btn-calc:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* RESULT */
+.result { display: none; margin-top: 18px; }
+.result-top {
+  background: linear-gradient(130deg, var(--green) 0%, var(--green-mid) 100%);
+  border-radius: var(--r-md); padding: 20px; color: #fff; margin-bottom: 12px;
+  position: relative; overflow: hidden;
+}
+.result-top::after { content: '₹'; position: absolute; right: 16px; bottom: -8px; font-size: 72px; opacity: .1; font-family: 'Tiro Devanagari Hindi', serif; }
+.res-lbl { font-size: 11px; opacity: .7; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 4px; }
+.res-val { font-size: 34px; font-weight: 700; font-family: 'Tiro Devanagari Hindi', serif; }
+.res-sub { font-size: 12.5px; opacity: .8; margin-top: 2px; }
+.stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat-box { background: var(--green-pale); border-radius: var(--r-sm); padding: 13px 15px; }
+.stat-lbl { font-size: 11px; color: var(--green); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 3px; }
+.stat-val { font-size: 19px; font-weight: 700; color: var(--green); }
+
+/* MANDI TABLE */
+.filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+.chip { padding: 6px 13px; border-radius: 20px; font-size: 12.5px; font-weight: 500; border: 1.5px solid var(--border); background: var(--card); cursor: pointer; transition: all .15s; color: var(--mid); }
+.chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+.search-box { padding: 7px 13px; border: 1.5px solid var(--border); border-radius: 20px; font-family: 'Sora', sans-serif; font-size: 12.5px; background: var(--card); outline: none; color: var(--text); flex: 1; min-width: 160px; transition: border-color .18s; }
+.search-box:focus { border-color: var(--green-mid); }
+
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+thead tr { background: #F5F3EC; }
+th { padding: 10px 13px; text-align: left; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); border-bottom: 2px solid var(--border); white-space: nowrap; }
+td { padding: 12px 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #FAFAF5; }
+
+.badge { display: inline-block; padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+.bv { background: #E8F5E9; color: #2E7D32; }
+.bf { background: #FFF3E0; color: #E65100; }
+.bg { background: #FFF8E1; color: #F57F17; }
+
+.price-hi { color: var(--green); font-weight: 700; }
+.price-md { color: var(--amber-dk); font-weight: 600; }
+.bar-wrap { display: flex; align-items: center; gap: 8px; }
+.bar { height: 4px; border-radius: 2px; min-width: 4px; transition: width .4s ease; }
+.best-tag { display: inline-flex; align-items: center; gap: 4px; background: var(--amber); color: var(--amber-dk); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 8px; margin-left: 6px; }
+
+.tbl-loading { text-align: center; padding: 48px; color: var(--muted); }
+.empty { text-align: center; padding: 48px 20px; color: var(--muted); display: none; }
+.empty-ico { font-size: 42px; margin-bottom: 10px; }
+
+.footer-note { font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--border); padding: 13px 22px; display: flex; align-items: center; gap: 6px; }
+
+/* FIREBASE STATUS */
+.fb-badge { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,160,0,.12); color: #E65100; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 8px; border: 1px solid rgba(255,160,0,.25); }
+
+/* TOAST */
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 13.5px; font-weight: 500; box-shadow: 0 8px 28px rgba(0,0,0,.22); transform: translateY(70px); opacity: 0; transition: all .3s cubic-bezier(.34,1.56,.64,1); z-index: 9999; max-width: 320px; }
+.toast.show { transform: translateY(0); opacity: 1; }
+
+/* SPINNER */
+.spin { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.3); border-top-color: currentColor; border-radius: 50%; animation: rot .6s linear infinite; }
+@keyframes rot { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- ══════════ AUTH SCREEN ══════════ -->
+<div id="auth-screen" class="screen active">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="brand-row">
+        <div class="brand-leaf">🌾</div>
+        <div class="brand-name">KisanMandi</div>
+      </div>
+      <p class="brand-sub">Daily mandi prices &amp; profit calculator · Powered by Firebase</p>
+
+      <div class="tabs">
+        <button class="tab on" id="tab-login" onclick="switchTab('login')">Login</button>
+        <button class="tab" id="tab-reg" onclick="switchTab('reg')">Register</button>
+      </div>
+
+      <!-- LOGIN -->
+      <div id="pane-login">
+        <div class="fld">
+          <label>Email Address</label>
+          <input type="email" id="l-email" placeholder="farmer@example.com">
+        </div>
+        <div class="fld">
+          <label>Password</label>
+          <input type="password" id="l-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+        </div>
+        <p class="err" id="l-err"></p>
+        <button class="btn-auth" id="l-btn" onclick="doLogin()">
+          <span>Login to Portal</span>
+        </button>
+        <p class="auth-hint">Demo: register with any email + 6-char password</p>
+      </div>
+
+      <!-- REGISTER -->
+      <div id="pane-reg" style="display:none">
+        <div class="fld">
+          <label>Full Name</label>
+          <input type="text" id="r-name" placeholder="Ramesh Patil">
+        </div>
+        <div class="fld">
+          <label>Email Address</label>
+          <input type="email" id="r-email" placeholder="farmer@example.com">
+        </div>
+        <div class="fld">
+          <label>Password (min 6 characters)</label>
+          <input type="password" id="r-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doRegister()">
+        </div>
+        <p class="err" id="r-err"></p>
+        <button class="btn-auth" id="r-btn" onclick="doRegister()">
+          <span>Create Account</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MAIN APP ══════════ -->
+<div id="app-screen" class="screen">
+  <header class="topbar">
+    <div class="topbar-brand">
+      🌾 KisanMandi
+      <div class="live-pill"><div class="dot-pulse"></div> Firebase Live</div>
+    </div>
+    <div class="topbar-right">
+      <span class="user-chip" id="user-label">👤</span>
+      <button class="btn-out" onclick="doLogout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <h1>किसान लाभ पोर्टल — Farmer Profit Portal</h1>
+    <p>Find the nearest mandi with the highest price for your produce</p>
+    <div class="hero-meta">
+      <div class="meta-pill">📅 <span id="today-lbl"></span></div>
+      <div class="meta-pill">🔥 Firestore Database</div>
+      <div class="meta-pill">🔐 Firebase Auth</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="layout">
+
+      <!-- LEFT: CALCULATOR -->
+      <div>
+        <div class="card">
+          <div class="card-head"><span class="card-ico">🧮</span><span class="card-ttl">Calculate Your Profit</span></div>
+          <div class="card-body">
+
+            <div class="field">
+              <label>Category</label>
+              <div class="sel-wrap">
+                <select class="sel" id="i-cat" onchange="onCatChange()">
+                  <option value="">Select category</option>
+                  <option value="Vegetables">Vegetables</option>
+                  <option value="Fruits">Fruits</option>
+                  <option value="Grains">Grains / Cereals</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Commodity / Item</label>
+              <div class="sel-wrap">
+                <select class="sel" id="i-com">
+                  <option value="">Select category first</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Quantity</label>
+              <div class="qty-row">
+                <input type="number" class="inp" id="i-qty" placeholder="e.g. 500" min="1">
+                <select class="unit-sel" id="i-unit">
+                  <option value="kg">kg</option>
+                  <option value="quintal">Quintal (100 kg)</option>
+                  <option value="ton">Ton (1000 kg)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>State</label>
+              <div class="sel-wrap">
+                <select class="sel" id="i-state" onchange="onStateChange()">
+                  <option value="">Select state</option>
+                  <option>Maharashtra</option><option>Punjab</option>
+                  <option>Uttar Pradesh</option><option>Karnataka</option>
+                  <option>Madhya Pradesh</option><option>Rajasthan</option>
+                  <option>Gujarat</option><option>Andhra Pradesh</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>District</label>
+              <div class="sel-wrap">
+                <select class="sel" id="i-dist">
+                  <option value="">Select state first</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Your Cost Price (₹/kg) <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+              <input type="number" class="inp" id="i-cost" placeholder="e.g. 8.50" min="0" step="0.01">
+            </div>
+
+            <button class="btn-calc" id="calc-btn" onclick="calcProfit()">
+              🔍 Find Best Mandi &amp; Calculate Profit
+            </button>
+
+            <div class="result" id="result-box">
+              <div class="result-top">
+                <div class="res-lbl">Estimated Maximum Profit</div>
+                <div class="res-val" id="r-profit">₹0</div>
+                <div class="res-sub" id="r-mandi">—</div>
+              </div>
+              <div class="stats-row">
+                <div class="stat-box"><div class="stat-lbl">Best Price</div><div class="stat-val" id="r-price">₹0/kg</div></div>
+                <div class="stat-box"><div class="stat-lbl">Total Revenue</div><div class="stat-val" id="r-rev">₹0</div></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: MANDI TABLE -->
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-ico">📊</span>
+            <span class="card-ttl">Live Mandi Prices</span>
+            <span class="fb-badge" style="margin-left:auto">🔥 Firestore</span>
+          </div>
+          <div class="card-body" style="padding-bottom:0">
+            <div class="filter-bar">
+              <button class="chip on" onclick="setFilter('all',this)">All</button>
+              <button class="chip" onclick="setFilter('Vegetables',this)">Vegetables</button>
+              <button class="chip" onclick="setFilter('Fruits',this)">Fruits</button>
+              <button class="chip" onclick="setFilter('Grains',this)">Grains</button>
+              <input type="text" class="search-box" id="tbl-search" placeholder="🔍 Search…" oninput="renderTable()">
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr>
+                  <th>Commodity</th><th>Mandi</th><th>District</th>
+                  <th>Min ₹/kg</th><th>Max ₹/kg</th><th>Modal ₹/kg</th>
+                </tr></thead>
+                <tbody id="tbl-body">
+                  <tr><td colspan="6" class="tbl-loading"><span class="spin" style="color:var(--green-mid)"></span> Loading from Firestore…</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="empty" id="tbl-empty"><div class="empty-ico">🌱</div><p>No records match your filter.</p></div>
+          </div>
+          <div class="footer-note">📡 Data synced from Firestore · Agmarknet format · Updated daily</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ══════════ FIREBASE CONFIG + APP LOGIC ══════════ -->
+<script>
+// ┌─────────────────────────────────────────────────────────┐
+// │  STEP 1: Replace with YOUR Firebase project config      │
+// │  Get it from: Firebase Console → Project Settings       │
+// └─────────────────────────────────────────────────────────┘
+const firebaseConfig = {
+  apiKey:            "AIzaSyCPxo67t0z-tL9Fzt1w1pEyG4St5Ds-G6U",
+  authDomain:        "kisanmandi-89ced.firebaseapp.com",
+  projectId:         "kisanmandi-89ced",
+  storageBucket:     "kisanmandi-89ced.firebasestorage.app",
+  messagingSenderId: "1062423023641",
+  appId:             "1:1062423023641:web:ac688b5fd010a70dbd9a88",
+  measurementId:     "G-3JSCR0CET3"
+};
+
+// ── Init Firebase ─────────────────────────────────────────
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+
+// ── Seed / Static data (replace with real Agmarknet scraper output) ──
+const DISTRICTS = {
+  "Maharashtra":    ["Pune","Nashik","Sangli","Aurangabad","Kolhapur","Mumbai","Solapur","Nagpur"],
+  "Punjab":         ["Ludhiana","Amritsar","Patiala","Jalandhar","Bathinda"],
+  "Uttar Pradesh":  ["Agra","Lucknow","Varanasi","Kanpur","Mathura"],
+  "Karnataka":      ["Bangalore","Mysore","Hubli","Belgaum","Mangalore"],
+  "Madhya Pradesh": ["Indore","Bhopal","Gwalior","Jabalpur","Ujjain"],
+  "Rajasthan":      ["Jaipur","Jodhpur","Bikaner","Udaipur","Kota"],
+  "Gujarat":        ["Ahmedabad","Surat","Rajkot","Vadodara","Gandhinagar"],
+  "Andhra Pradesh": ["Kurnool","Guntur","Visakhapatnam","Vijayawada","Nellore"],
+};
+const COMMODITIES = {
+  Vegetables: ["Tomato","Onion","Potato","Chilli","Brinjal","Cabbage","Cauliflower","Cucumber","Bitter Gourd","Spinach"],
+  Fruits:     ["Banana","Mango","Grapes","Pomegranate","Apple","Orange","Papaya","Watermelon","Guava"],
+  Grains:     ["Wheat","Rice","Soybean","Cumin","Ragi","Groundnut","Maize","Barley","Jowar"],
+};
+const SEED = [
+  {state:"Maharashtra",district:"Pune",mandi:"Pune APMC",commodity:"Tomato",category:"Vegetables",min:8,max:18,modal:14},
+  {state:"Maharashtra",district:"Pune",mandi:"Khadki APMC",commodity:"Tomato",category:"Vegetables",min:9,max:20,modal:16},
+  {state:"Maharashtra",district:"Nashik",mandi:"Nashik APMC",commodity:"Tomato",category:"Vegetables",min:7,max:15,modal:12},
+  {state:"Maharashtra",district:"Nashik",mandi:"Nashik Grapes Mandi",commodity:"Grapes",category:"Fruits",min:30,max:65,modal:50},
+  {state:"Maharashtra",district:"Sangli",mandi:"Sangli APMC",commodity:"Onion",category:"Vegetables",min:5,max:12,modal:8},
+  {state:"Maharashtra",district:"Sangli",mandi:"Miraj Mandi",commodity:"Onion",category:"Vegetables",min:4,max:10,modal:7},
+  {state:"Maharashtra",district:"Aurangabad",mandi:"Aurangabad APMC",commodity:"Pomegranate",category:"Fruits",min:40,max:90,modal:65},
+  {state:"Maharashtra",district:"Kolhapur",mandi:"Kolhapur APMC",commodity:"Potato",category:"Vegetables",min:10,max:22,modal:16},
+  {state:"Maharashtra",district:"Mumbai",mandi:"Vashi APMC",commodity:"Banana",category:"Fruits",min:15,max:30,modal:22},
+  {state:"Maharashtra",district:"Mumbai",mandi:"Vashi APMC",commodity:"Onion",category:"Vegetables",min:6,max:14,modal:10},
+  {state:"Punjab",district:"Ludhiana",mandi:"Ludhiana Grain Mandi",commodity:"Wheat",category:"Grains",min:21,max:24,modal:23},
+  {state:"Punjab",district:"Amritsar",mandi:"Amritsar APMC",commodity:"Rice",category:"Grains",min:18,max:22,modal:20},
+  {state:"Punjab",district:"Patiala",mandi:"Patiala Mandi",commodity:"Potato",category:"Vegetables",min:8,max:18,modal:13},
+  {state:"Punjab",district:"Jalandhar",mandi:"Jalandhar APMC",commodity:"Tomato",category:"Vegetables",min:10,max:22,modal:17},
+  {state:"Punjab",district:"Bathinda",mandi:"Bathinda Grain Market",commodity:"Wheat",category:"Grains",min:22,max:25,modal:24},
+  {state:"Uttar Pradesh",district:"Agra",mandi:"Agra Mandi",commodity:"Potato",category:"Vegetables",min:7,max:16,modal:12},
+  {state:"Uttar Pradesh",district:"Lucknow",mandi:"Lucknow APMC",commodity:"Tomato",category:"Vegetables",min:8,max:19,modal:14},
+  {state:"Uttar Pradesh",district:"Varanasi",mandi:"Varanasi Mandi",commodity:"Rice",category:"Grains",min:17,max:21,modal:19},
+  {state:"Uttar Pradesh",district:"Kanpur",mandi:"Kanpur Grain Mkt",commodity:"Wheat",category:"Grains",min:20,max:23,modal:21},
+  {state:"Karnataka",district:"Bangalore",mandi:"Yeshwanthpur APMC",commodity:"Tomato",category:"Vegetables",min:12,max:28,modal:20},
+  {state:"Karnataka",district:"Bangalore",mandi:"Yeshwanthpur APMC",commodity:"Mango",category:"Fruits",min:25,max:60,modal:40},
+  {state:"Karnataka",district:"Mysore",mandi:"Mysore APMC",commodity:"Ragi",category:"Grains",min:25,max:32,modal:29},
+  {state:"Rajasthan",district:"Jaipur",mandi:"Muhana Mandi",commodity:"Tomato",category:"Vegetables",min:9,max:20,modal:15},
+  {state:"Rajasthan",district:"Jodhpur",mandi:"Jodhpur Mandi",commodity:"Cumin",category:"Grains",min:180,max:220,modal:200},
+  {state:"Gujarat",district:"Ahmedabad",mandi:"Ahmedabad APMC",commodity:"Banana",category:"Fruits",min:12,max:25,modal:18},
+  {state:"Gujarat",district:"Surat",mandi:"Surat Mandi",commodity:"Mango",category:"Fruits",min:20,max:55,modal:35},
+  {state:"Gujarat",district:"Rajkot",mandi:"Rajkot APMC",commodity:"Groundnut",category:"Grains",min:50,max:58,modal:55},
+  {state:"Andhra Pradesh",district:"Kurnool",mandi:"Kurnool Mandi",commodity:"Chilli",category:"Vegetables",min:60,max:120,modal:90},
+  {state:"Andhra Pradesh",district:"Guntur",mandi:"Guntur APMC",commodity:"Tomato",category:"Vegetables",min:10,max:24,modal:18},
+  {state:"Andhra Pradesh",district:"Visakhapatnam",mandi:"Vizag Mandi",commodity:"Rice",category:"Grains",min:19,max:23,modal:21},
+];
+
+// ── App state ─────────────────────────────────────────────
+let allPrices   = [];
+let activeFilter = "all";
+let bestMandi   = null;
+
+// ── Auth listener (auto-login if session exists) ──────────
+auth.onAuthStateChanged(user => {
+  if (user) {
+    showApp(user);
+  }
+});
+
+// ── AUTH ──────────────────────────────────────────────────
+function switchTab(t) {
+  document.getElementById("tab-login").classList.toggle("on", t==="login");
+  document.getElementById("tab-reg").classList.toggle("on", t==="reg");
+  document.getElementById("pane-login").style.display = t==="login" ? "block" : "none";
+  document.getElementById("pane-reg").style.display   = t==="reg"   ? "block" : "none";
+}
+
+async function doLogin() {
+  const email = document.getElementById("l-email").value.trim();
+  const pass  = document.getElementById("l-pass").value;
+  const err   = document.getElementById("l-err");
+  const btn   = document.getElementById("l-btn");
+  if (!email || !pass) { showErr(err, "Please fill all fields."); return; }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Signing in…';
+  try {
+    await auth.signInWithEmailAndPassword(email, pass);
+    // onAuthStateChanged handles the rest
+  } catch(e) {
+    showErr(err, friendlyAuthError(e.code));
+    btn.disabled = false;
+    btn.innerHTML = "<span>Login to Portal</span>";
+  }
+}
+
+async function doRegister() {
+  const name  = document.getElementById("r-name").value.trim();
+  const email = document.getElementById("r-email").value.trim();
+  const pass  = document.getElementById("r-pass").value;
+  const err   = document.getElementById("r-err");
+  const btn   = document.getElementById("r-btn");
+  if (!name||!email||!pass) { showErr(err, "All fields required."); return; }
+  if (pass.length < 6) { showErr(err, "Password must be 6+ characters."); return; }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Creating account…';
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await cred.user.updateProfile({ displayName: name });
+    // Save user profile to Firestore
+    await db.collection("users").doc(cred.user.uid).set({
+      name, email, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    // onAuthStateChanged handles the rest
+  } catch(e) {
+    showErr(err, friendlyAuthError(e.code));
+    btn.disabled = false;
+    btn.innerHTML = "<span>Create Account</span>";
+  }
+}
+
+function doLogout() {
+  auth.signOut();
+  document.getElementById("app-screen").classList.remove("active");
+  document.getElementById("auth-screen").classList.add("active");
+  allPrices = [];
+}
+
+function friendlyAuthError(code) {
+  const map = {
+    "auth/user-not-found":    "No account found with this email.",
+    "auth/wrong-password":    "Incorrect password.",
+    "auth/email-already-in-use": "Email already registered. Please login.",
+    "auth/invalid-email":     "Invalid email address.",
+    "auth/weak-password":     "Password too weak (min 6 characters).",
+    "auth/too-many-requests": "Too many attempts. Try again later.",
+    "auth/invalid-credential":"Invalid email or password.",
+  };
+  return map[code] || "Authentication error. Please try again.";
+}
+
+function showErr(el, msg) { el.style.display = "block"; el.textContent = msg; }
+
+// ── SHOW APP ──────────────────────────────────────────────
+async function showApp(user) {
+  document.getElementById("auth-screen").classList.remove("active");
+  document.getElementById("app-screen").classList.add("active");
+  const name = user.displayName || user.email.split("@")[0];
+  document.getElementById("user-label").textContent = "👤 " + name;
+  document.getElementById("today-lbl").textContent  =
+    new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+  await loadPrices();
+  toast("Welcome, " + name + "! 🌾");
+}
+
+// ── FIRESTORE: LOAD PRICES ────────────────────────────────
+async function loadPrices() {
+  try {
+    const today = new Date().toISOString().split("T")[0];
+    // Try to load today's prices from Firestore
+    const snap = await db.collection("mandi_prices")
+      .where("price_date", "==", today)
+      .orderBy("modal_price", "desc")
+      .get();
+
+    if (snap.empty) {
+      // First run: seed demo data into Firestore
+      await seedFirestore(today);
+    } else {
+      allPrices = snap.docs.map(d => d.data());
+      renderTable();
+    }
+  } catch(e) {
+    // Firestore not configured yet — use local seed data
+    console.warn("Firestore load failed, using local data:", e.message);
+    allPrices = SEED.map(r => ({ ...r, price_date: new Date().toISOString().split("T")[0] }));
+    renderTable();
+    toast("⚠️ Using demo data — configure Firebase to go live.");
+  }
+}
+
+// ── FIRESTORE: SEED DATA ──────────────────────────────────
+async function seedFirestore(today) {
+  toast("📦 Seeding initial data to Firestore…");
+  const batch = db.batch();
+  SEED.forEach(r => {
+    const ref = db.collection("mandi_prices").doc();
+    batch.set(ref, { ...r, price_date: today, seeded_at: firebase.firestore.FieldValue.serverTimestamp() });
+  });
+  await batch.commit();
+  allPrices = SEED.map(r => ({ ...r, price_date: today }));
+  renderTable();
+  toast("✅ " + SEED.length + " records saved to Firestore!");
+}
+
+// ── FORM HELPERS ──────────────────────────────────────────
+function onCatChange() {
+  const cat = document.getElementById("i-cat").value;
+  const sel = document.getElementById("i-com");
+  const list = cat && COMMODITIES[cat] ? COMMODITIES[cat] : [];
+  sel.innerHTML = '<option value="">Select commodity</option>';
+  list.forEach(c => { const o=document.createElement("option"); o.value=c; o.textContent=c; sel.appendChild(o); });
+}
+
+function onStateChange() {
+  const state = document.getElementById("i-state").value;
+  const sel   = document.getElementById("i-dist");
+  sel.innerHTML = '<option value="">Select district</option>';
+  (DISTRICTS[state] || []).forEach(d => { const o=document.createElement("option"); o.value=d; o.textContent=d; sel.appendChild(o); });
+}
+
+// ── PROFIT CALCULATOR ─────────────────────────────────────
+async function calcProfit() {
+  const commodity = document.getElementById("i-com").value;
+  const qtyRaw    = parseFloat(document.getElementById("i-qty").value);
+  const unit      = document.getElementById("i-unit").value;
+  const state     = document.getElementById("i-state").value;
+  const district  = document.getElementById("i-dist").value;
+  const cost      = parseFloat(document.getElementById("i-cost").value) || 0;
+
+  if (!commodity || !qtyRaw || !state || !district) { toast("⚠️ Please fill all required fields."); return; }
+
+  const qtyKg = unit==="kg" ? qtyRaw : unit==="quintal" ? qtyRaw*100 : qtyRaw*1000;
+  const btn   = document.getElementById("calc-btn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Searching Firestore…';
+
+  try {
+    // Query Firestore for best price
+    const today = new Date().toISOString().split("T")[0];
+    let snap = await db.collection("mandi_prices")
+      .where("commodity", "==", commodity)
+      .where("state", "==", state)
+      .where("price_date", "==", today)
+      .orderBy("modal_price", "desc")
+      .limit(1)
+      .get();
+
+    // Fallback: any state
+    if (snap.empty) {
+      snap = await db.collection("mandi_prices")
+        .where("commodity", "==", commodity)
+        .where("price_date", "==", today)
+        .orderBy("modal_price", "desc")
+        .limit(1)
+        .get();
+    }
+
+    // Final fallback: local seed data
+    let best = null;
+    if (!snap.empty) {
+      best = snap.docs[0].data();
+    } else {
+      const local = allPrices.filter(r => r.commodity===commodity && r.state===state);
+      const all2  = allPrices.filter(r => r.commodity===commodity);
+      const src   = local.length ? local : all2;
+      best        = src.sort((a,b) => b.modal-a.modal)[0] || null;
+      if (best) best = { ...best, modal_price: best.modal };
+    }
+
+    if (!best) { toast("No price data found for " + commodity); return; }
+
+    const revenue = qtyKg * best.modal_price;
+    const profit  = revenue - (cost * qtyKg);
+
+    document.getElementById("r-profit").textContent = "₹" + Math.round(profit).toLocaleString("en-IN");
+    document.getElementById("r-price").textContent  = "₹" + best.modal_price + "/kg";
+    document.getElementById("r-rev").textContent    = "₹" + Math.round(revenue).toLocaleString("en-IN");
+    document.getElementById("r-mandi").textContent  = (best.mandi||"") + ", " + (best.district||"");
+    document.getElementById("result-box").style.display = "block";
+
+    // Save query to Firestore (analytics)
+    db.collection("profit_queries").add({
+      user_email: auth.currentUser?.email,
+      commodity, state, district, quantity_kg: qtyKg,
+      best_mandi: best.mandi, price: best.modal_price,
+      estimated_profit: Math.round(profit),
+      queried_at: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(()=>{});
+
+    // Highlight in table
+    bestMandi = best.mandi;
+    document.getElementById("tbl-search").value = commodity;
+    renderTable();
+    toast("✅ Best mandi: " + best.mandi);
+  } catch(e) {
+    toast("❌ Error: " + e.message);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "🔍 Find Best Mandi &amp; Calculate Profit";
+  }
+}
+
+// ── TABLE RENDER ──────────────────────────────────────────
+function setFilter(f, el) {
+  activeFilter = f;
+  document.querySelectorAll(".chip").forEach(c => c.classList.remove("on"));
+  el.classList.add("on");
+  renderTable();
+}
+
+function renderTable() {
+  const q = (document.getElementById("tbl-search")?.value||"").toLowerCase();
+  const rows = allPrices.filter(r => {
+    const catOk  = activeFilter==="all" || r.category===activeFilter;
+    const qOk    = !q || (r.commodity||"").toLowerCase().includes(q)
+                      || (r.mandi||"").toLowerCase().includes(q)
+                      || (r.district||"").toLowerCase().includes(q);
+    return catOk && qOk;
+  });
+
+  const tbody = document.getElementById("tbl-body");
+  const empty = document.getElementById("tbl-empty");
+
+  if (!rows.length) { tbody.innerHTML=""; empty.style.display="block"; return; }
+  empty.style.display = "none";
+
+  const mxP = Math.max(...rows.map(r => r.modal_price || r.modal || 0));
+
+  tbody.innerHTML = rows.map(r => {
+    const mp  = r.modal_price || r.modal || 0;
+    const mn  = r.min_price   || r.min   || "-";
+    const mx  = r.max_price   || r.max   || "-";
+    const cls = mp >= mxP*.85 ? "price-hi" : mp >= mxP*.6 ? "price-md" : "";
+    const bc  = r.category==="Vegetables" ? "bv" : r.category==="Fruits" ? "bf" : "bg";
+    const isBest = r.mandi === bestMandi;
+    const bw  = Math.round((mp/mxP)*76);
+    const bc2 = mp>=mxP*.85?"var(--green-lite)":mp>=mxP*.6?"#f5c842":"var(--border)";
+    return `<tr>
+      <td><span class="badge ${bc}">${r.commodity}</span></td>
+      <td>${r.mandi}${isBest?'<span class="best-tag">⭐ Best</span>':''}</td>
+      <td style="color:var(--muted);font-size:13px">${r.district}</td>
+      <td style="color:var(--muted)">₹${mn}</td>
+      <td style="color:var(--mid)">₹${mx}</td>
+      <td><div class="bar-wrap"><span class="${cls}">₹${mp}</span><div class="bar" style="width:${bw}px;background:${bc2}"></div></div></td>
+    </tr>`;
+  }).join("");
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 3400);
+}
+</script>
+</body>
+</html>
